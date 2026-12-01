@@ -180,17 +180,39 @@ _dotfiles_apply_theme() {
   fi
 }
 
-TMOUT=1
-TRAPALRM() {
-  local sys_theme
+# Follow the system theme and keep the prompt clock fresh, once per second.
+# Driven by `sched` instead of TMOUT + TRAPALRM: sched only runs right before a
+# prompt or while zle is waiting for input, whereas TRAPALRM runs from a signal
+# handler in the middle of other widgets/functions and corrupts zsh's memory.
+zmodload zsh/sched zsh/datetime
+
+_dotfiles_tick() {
+  local ret=$?  # sched runs this at top level: hand the user's $? back untouched
+  sched +1 _dotfiles_tick  # reschedule first so an error below cannot stop the chain
+  local old_theme=$DOTFILES_THEME sys_theme
   if defaults read -g AppleInterfaceStyle &>/dev/null; then
     sys_theme="dark"
   else
     sys_theme="light"
   fi
   _dotfiles_apply_theme "$sys_theme"
-  zle && zle .reset-prompt
+
+  # %T only shows hh:mm, so redraw only when the minute or the theme changes.
+  local minute=$(( EPOCHSECONDS / 60 ))
+  if [[ $minute != $_dotfiles_last_minute || $DOTFILES_THEME != $old_theme ]]; then
+    _dotfiles_last_minute=$minute
+    zle && zle .reset-prompt
+  fi
+  return $ret
 }
+
+# Drop the signal-based timer (ours from older zshrc, and gs-prompt's).
+# Unset TMOUT first: TMOUT without a TRAPALRM makes zsh exit when idle.
+unset TMOUT
+(( $+functions[TRAPALRM] )) && unfunction TRAPALRM
+
+# Avoid starting a second chain when zshrc is sourced again (`sz`).
+(( ${zsh_scheduled_events[(I)*:_dotfiles_tick]} )) || sched +1 _dotfiles_tick
 # }}}
 # JAVA {{{
 # export JAVA_HOME=/Library/Java/JavaVirtualMachines/adoptopenjdk-16.jdk/Contents/Home
