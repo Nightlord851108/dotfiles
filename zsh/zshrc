@@ -323,7 +323,7 @@ fi
 # }}}
 #
 # Source OCaml{{{
-sml
+# sml
 # }}}
 # Game options {{{
 alias game_fps_on="/bin/launchctl setenv MTL_HUD_ENABLED 1"
