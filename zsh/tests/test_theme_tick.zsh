@@ -9,13 +9,7 @@
 # Usage: zsh -f zsh/tests/test_theme_tick.zsh
 #        ZSH_BIN=/opt/homebrew/bin/zsh zsh -f zsh/tests/test_theme_tick.zsh
 
-SELF=${0:A}
-ZSHRC=${SELF:h:h}/zshrc
-ZSH_BIN=${ZSH_BIN:-/bin/zsh}
-
-fail() { print -r -- "    assertion failed: $*"; exit 1 }
-
-load_zshrc() { source $ZSHRC >/dev/null 2>&1 }
+source ${0:A:h}/helpers.zsh
 
 tick_event_count() { REPLY=${#${(M)zsh_scheduled_events:#*:_dotfiles_tick}} }
 
@@ -116,20 +110,4 @@ case_tick_preserves_exit_status() {
   done
 }
 
-if [[ $1 == --case ]]; then
-  $2
-  exit $?
-fi
-
-integer failures=0
-for c in ${(ok)functions[(I)case_*]}; do
-  if out=$($ZSH_BIN -f $SELF --case $c 2>&1); then
-    print -r -- "PASS $c"
-  else
-    print -r -- "FAIL $c"
-    print -r -- "$out"
-    (( failures++ ))
-  fi
-done
-print -r -- "---- $failures failure(s)"
-(( failures == 0 ))
+run_cases "$@"
