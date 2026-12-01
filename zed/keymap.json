@@ -5,7 +5,8 @@
       "cmd-shift-o": "workspace::AddFolderToProject",
       "ctrl-1": "project_panel::ToggleFocus",
       "ctrl-2": "git_panel::ToggleFocus",
-      "ctrl-3": "outline_panel::ToggleFocus",
+      "ctrl-3": "collab_panel::ToggleFocus",
+      "ctrl-4": "outline_panel::ToggleFocus",
       "cmd-alt-\\": "workspace::ToggleRightDock",
       "ctrl-a": "agent::ToggleFocus"
     }
