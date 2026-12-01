@@ -174,10 +174,32 @@ _dotfiles_apply_theme() {
     source "$DOTFILES_DIR/zsh/theme-dark.zsh"
   fi
   prompt_gs_setup_prompt
-  local claude_config="$HOME/.claude.json"
-  if [[ -f "$claude_config" ]] && command -v jq &>/dev/null; then
-    jq --arg t "$DOTFILES_THEME" '.theme = $t' "$claude_config" > "${claude_config}.tmp" && mv "${claude_config}.tmp" "$claude_config"
-  fi
+  _dotfiles_sync_claude_theme "$DOTFILES_THEME"
+}
+
+# Write the theme into Claude Code's config.  Every open shell reacts to the
+# same switch (and Claude Code rewrites this file too), so: serialize shells
+# with a lock, skip when the theme is already set, write through a per-process
+# temp file, and never replace the config with empty or invalid output.
+_dotfiles_sync_claude_theme() {
+  local theme=$1 config="$HOME/.claude.json" tmp lock_fd
+  local lock="${TMPDIR:-/tmp}/dotfiles-claude-theme.$UID.lock"
+  [[ -s $config ]] && (( $+commands[jq] )) || return 0
+  zmodload -F zsh/system b:zsystem p:sysparams
+  : >> $lock
+  zsystem flock -t 5 -i 0.05 -f lock_fd $lock || return 0
+  {
+    jq -e --arg t "$theme" '.theme == $t' "$config" &>/dev/null && return 0
+    tmp="$config.tmp.${sysparams[pid]}"
+    if jq --arg t "$theme" '.theme = $t' "$config" > "$tmp" 2>/dev/null &&
+       [[ -s $tmp ]] && jq -e 'type == "object"' "$tmp" &>/dev/null; then
+      mv -f "$tmp" "$config"
+    else
+      rm -f "$tmp"
+    fi
+  } always {
+    zsystem flock -u $lock_fd
+  }
 }
 
 # Follow the system theme and keep the prompt clock fresh, once per second.
